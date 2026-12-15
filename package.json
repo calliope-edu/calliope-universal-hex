@@ -1,6 +1,6 @@
 {
   "name": "@microbit/microbit-universal-hex",
-  "version": "0.2.2",
+  "version": "0.0.0-local",
   "description": "Create micro:bit universal hexes.",
   "homepage": "https://microbit-foundation.github.io/microbit-universal-hex/",
   "keywords": [
@@ -15,45 +15,50 @@
   "exports": {
     ".": {
       "import": {
-        "types": "./dist/esm/index.d.js",
+        "types": "./dist/esm/index.d.ts",
         "default": "./dist/esm/index.js"
       },
       "require": {
-        "types": "./dist/cjs/index.d.js",
+        "types": "./dist/cjs/index.d.ts",
         "default": "./dist/cjs/index.js"
       }
     }
   },
   "sideEffects": false,
+  "files": [
+    "dist",
+    "!dist/*/__tests__",
+    "src",
+    "!src/__tests__"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/microbit-foundation/microbit-universal-hex"
   },
   "author": "Micro:bit Educational Foundation <package-help@microbit.org>",
   "license": "MIT",
-  "engines": {
-    "node": ">=8.5",
-    "npm": ">=9.0",
-    "yarn": "^1.0"
+  "allowScripts": {
+    "esbuild": true,
+    "fsevents": true
   },
   "scripts": {
     "build:esm": "tsc -p tsconfig.json && echo '{\"type\": \"module\"}' > dist/esm/package.json",
     "build:cjs": "tsc -p tsconfig.cjs.json && echo '{\"type\": \"commonjs\"}' > dist/cjs/package.json",
     "build": "npm run build:esm && npm run build:cjs",
-    "lint": "eslint",
+    "lint": "eslint . --max-warnings 0",
     "ci": "npm run build && npm run test && npm run lint && prettier --check .",
     "test": "vitest",
-    "docs": "typedoc --options typedoc.json"
+    "docs": "typedoc --options typedoc.json && npm run docs:examples",
+    "docs:examples": "esbuild src/index.ts --bundle --format=iife --global-name=microbitUh --minify --sourcemap --outfile=docs/build/examples/microbit-uh.js && cp docs/examples/*.html docs/build/examples/"
   },
   "devDependencies": {
-    "@eslint/js": "^9.19.0",
+    "@microbit/eslint-config": "^0.3.0",
     "@types/node": "^22.13.1",
-    "eslint": "^9.19.0",
-    "globals": "^15.14.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.0.0",
     "prettier": "3.2.5",
-    "typedoc": "0.27.6",
+    "typedoc": "0.28.20",
     "typescript": "^5.7.3",
-    "typescript-eslint": "^8.21.0",
-    "vitest": "^3.0.4"
+    "vitest": "^4.1.11"
   }
 }

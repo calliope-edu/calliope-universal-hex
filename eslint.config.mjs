@@ -1,27 +1,15 @@
-import globals from 'globals';
-import pluginJs from '@eslint/js';
-import tseslint from 'typescript-eslint';
+import microbit from '@microbit/eslint-config';
 
-/** @type {import('eslint').Linter.Config[]} */
 export default [
   {
     ignores: [
+      // Typedoc output.
       'docs',
-      'coverage',
-      'dist',
-      'src/types',
-      'webtool/dist',
-      'webtool/node_modules',
+      // Not part of any tsconfig project.
+      'vitest.config.mts',
+      // The Calliope web tool: checked by its own svelte-check (webtool/).
+      'webtool',
     ],
   },
-  { files: ['**/*.{js,mjs,cjs,ts}'] },
-  { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
-  pluginJs.configs.recommended,
-  ...tseslint.configs.recommended,
-  {
-    rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
-      'no-prototype-builtins': 'off',
-    },
-  },
+  ...microbit,
 ];

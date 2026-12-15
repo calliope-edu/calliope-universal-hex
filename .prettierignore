@@ -4,3 +4,5 @@ docs/examples/microbit-uh.umd.min.js
 docs/api/*
 webtool/dist
 webtool/pnpm-lock.yaml
+# The old pre-calliope-ui page, no longer deployed (the web tool is webtool/).
+docs/examples/webtool.html
