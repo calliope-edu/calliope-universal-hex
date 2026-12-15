@@ -2,3 +2,5 @@ dist
 coverage
 docs/examples/microbit-uh.umd.min.js
 docs/api/*
+webtool/dist
+webtool/pnpm-lock.yaml

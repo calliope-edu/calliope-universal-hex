@@ -4,7 +4,16 @@ import tseslint from 'typescript-eslint';
 
 /** @type {import('eslint').Linter.Config[]} */
 export default [
-  { ignores: ['docs', 'coverage', 'dist', 'src/types'] },
+  {
+    ignores: [
+      'docs',
+      'coverage',
+      'dist',
+      'src/types',
+      'webtool/dist',
+      'webtool/node_modules',
+    ],
+  },
   { files: ['**/*.{js,mjs,cjs,ts}'] },
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   pluginJs.configs.recommended,
