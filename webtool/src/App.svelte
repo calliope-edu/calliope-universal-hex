@@ -2,8 +2,9 @@
   // Universal Hex tools for the Calliope mini, built from calliope-ui components
   // (storybooks.calliope.cc): merge two Intel Hex files into a Universal Hex,
   // and split a Universal Hex into its Intel Hex files.
-  import { AppHeader, Banner, Button, Card } from '@calliope-edu/ui';
+  import { AppHeader, Banner, Button, Card, LocaleSwitcher } from '@calliope-edu/ui';
   import DropZone from './DropZone.svelte';
+  import { detectLanguage, LOCALES, storeLanguage, translate, type Key, type Params } from './i18n';
   import {
     detectChip,
     downloadTextFile,
@@ -14,18 +15,31 @@
     type HexPart,
   } from './hex';
 
+  // ---- language -----------------------------------------------------------------
+
+  let lang = $state(detectLanguage());
+  const t = (key: Key, params?: Params) => translate(lang, key, params);
+  $effect(() => {
+    storeLanguage(lang);
+    document.documentElement.lang = lang;
+    document.title = t('appTitle');
+  });
+  const dropLabels = $derived({ dropHint: t('dropHint'), selectFile: t('selectFile'), replaceFile: t('replaceFile') });
+
   type Loaded = { name: string; text: string };
-  type Message = { tone: 'success' | 'warning' | 'error'; text: string };
+  /** Key and values, not finished text: a banner on screen follows a language switch. */
+  type Message = { tone: 'success' | 'warning' | 'error'; key: Key; params: Params };
+  const msg = (tone: Message['tone'], key: Key, params: Params): Message => ({ tone, key, params });
 
   const SLOTS = {
     v12: { board: 'Calliope mini 1/2', chip: 'nrf51' },
     v3: { board: 'Calliope mini 3', chip: 'nrf52' },
   } as const;
 
-  async function readHex(file: File): Promise<Loaded | string> {
-    if (!file.name.toLowerCase().endsWith('.hex')) return `"${file.name}" is not a .hex file.`;
+  async function readHex(file: File): Promise<Loaded | Message> {
+    if (!file.name.toLowerCase().endsWith('.hex')) return msg('error', 'notHexFile', { name: file.name });
     const text = await file.text();
-    if (!looksLikeIntelHex(text)) return `"${file.name}" is not an Intel Hex file.`;
+    if (!looksLikeIntelHex(text)) return msg('error', 'notIntelHex', { name: file.name });
     return { name: file.name, text };
   }
 
@@ -38,15 +52,12 @@
   async function loadForMerge(file: File, slot: 'v12' | 'v3') {
     mergeMessage = null;
     const r = await readHex(file);
-    if (typeof r === 'string') {
-      mergeMessage = { tone: 'error', text: r };
+    if ('key' in r) {
+      mergeMessage = r;
       return;
     }
     if (isUniversalHex(r.text)) {
-      mergeMessage = {
-        tone: 'error',
-        text: `"${r.name}" is already a Universal Hex. Split it below to get its Intel Hex files.`,
-      };
+      mergeMessage = msg('error', 'alreadyUniversal', { name: r.name });
       return;
     }
     // Check the file is built for this box's chip: nRF51 (mini 1/2) or nRF52833
@@ -55,24 +66,13 @@
     const want = SLOTS[slot];
     const other = SLOTS[slot === 'v12' ? 'v3' : 'v12'];
     const guess = detectChip(r.text);
+    const params = { name: r.name, board: want.board, other: other.board };
     if (guess?.chip === other.chip && guess.certain) {
-      mergeMessage = {
-        tone: 'error',
-        text: `"${r.name}" is built for the ${other.board}, not the ${want.board}.`,
-      };
+      mergeMessage = msg('error', 'wrongBoard', params);
       return;
     }
-    if (guess?.chip === other.chip) {
-      mergeMessage = {
-        tone: 'warning',
-        text: `"${r.name}" looks like a ${other.board} program. Make sure it is a ${want.board} program.`,
-      };
-    } else if (!guess) {
-      mergeMessage = {
-        tone: 'warning',
-        text: `Could not tell which chip "${r.name}" is built for. Make sure it is a ${want.board} program.`,
-      };
-    }
+    if (guess?.chip === other.chip) mergeMessage = msg('warning', 'likelyWrongBoard', params);
+    else if (!guess) mergeMessage = msg('warning', 'unknownChip', params);
     if (slot === 'v12') v12 = r;
     else v3 = r;
   }
@@ -81,9 +81,9 @@
     if (!v12 || !v3) return;
     try {
       downloadTextFile('universal-hex.hex', mergeHex(v12.text, v3.text));
-      mergeMessage = { tone: 'success', text: 'Universal Hex created: universal-hex.hex' };
+      mergeMessage = msg('success', 'merged', { name: 'universal-hex.hex' });
     } catch (e) {
-      mergeMessage = { tone: 'error', text: `Could not create the Universal Hex: ${(e as Error).message}` };
+      mergeMessage = msg('error', 'mergeFailed', { error: (e as Error).message });
     }
   }
 
@@ -98,19 +98,19 @@
     parts = [];
     universal = null;
     const r = await readHex(file);
-    if (typeof r === 'string') {
-      splitMessage = { tone: 'error', text: r };
+    if ('key' in r) {
+      splitMessage = r;
       return;
     }
     if (!isUniversalHex(r.text)) {
-      splitMessage = { tone: 'error', text: `"${r.name}" is a plain Intel Hex, not a Universal Hex.` };
+      splitMessage = msg('error', 'notUniversal', { name: r.name });
       return;
     }
     try {
       parts = splitHex(r.text);
       universal = r;
     } catch (e) {
-      splitMessage = { tone: 'error', text: `Could not split "${r.name}": ${(e as Error).message}` };
+      splitMessage = msg('error', 'splitFailed', { name: r.name, error: (e as Error).message });
     }
   }
 
@@ -121,38 +121,39 @@
 
 <svelte:document ondragover={(e) => e.preventDefault()} ondrop={(e) => e.preventDefault()} />
 
-<AppHeader title="Universal Hex Tools" href={null} />
+<AppHeader title={t('appTitle')} href={null}>
+  {#snippet end()}
+    <LocaleSwitcher locales={LOCALES} label={t('language')} bind:value={lang} />
+  {/snippet}
+</AppHeader>
 
 <main class="page" data-surface="page">
   <header class="intro">
-    <h1>Universal Hex Tools</h1>
-    <p>
-      A Universal Hex holds the programs for every Calliope mini version in one file. Merge two Intel
-      Hex files into one, or split a Universal Hex into its parts.
-    </p>
+    <h1>{t('appTitle')}</h1>
+    <p>{t('intro')}</p>
   </header>
 
-  <Card title="Merge" level={2} description="One Intel Hex for the Calliope mini 1/2, one for the Calliope mini 3.">
+  <Card title={t('mergeTitle')} level={2} description={t('mergeDescription')}>
     <div class="stack">
       <div class="merge-grid">
-        <DropZone title="Calliope mini 1/2" fileName={v12?.name} onfile={(f) => void loadForMerge(f, 'v12')} />
-        <DropZone title="Calliope mini 3" fileName={v3?.name} onfile={(f) => void loadForMerge(f, 'v3')} />
+        <DropZone title="Calliope mini 1/2" fileName={v12?.name} labels={dropLabels} onfile={(f) => void loadForMerge(f, 'v12')} />
+        <DropZone title="Calliope mini 3" fileName={v3?.name} labels={dropLabels} onfile={(f) => void loadForMerge(f, 'v3')} />
       </div>
       <div class="action">
-        <Button variant="primary" icon="download" disabled={!v12 || !v3} onclick={merge}>Create Universal Hex</Button>
+        <Button variant="primary" icon="download" disabled={!v12 || !v3} onclick={merge}>{t('createUniversalHex')}</Button>
       </div>
       {#if mergeMessage}
-        <Banner tone={mergeMessage.tone} onDismiss={() => (mergeMessage = null)} dismissLabel="Close">
-          {mergeMessage.text}
+        <Banner tone={mergeMessage.tone} onDismiss={() => (mergeMessage = null)} dismissLabel={t('close')}>
+          {t(mergeMessage.key, mergeMessage.params)}
         </Banner>
       {/if}
     </div>
   </Card>
 
-  <Card title="Split" level={2} description="Get the Intel Hex files inside a Universal Hex.">
+  <Card title={t('splitTitle')} level={2} description={t('splitDescription')}>
     <div class="stack">
       <div class="split-zone">
-        <DropZone title="Universal Hex" fileName={universal?.name} onfile={(f) => void loadForSplit(f)} />
+        <DropZone title="Universal Hex" fileName={universal?.name} labels={dropLabels} onfile={(f) => void loadForSplit(f)} />
       </div>
       {#if parts.length}
         <ul class="parts">
@@ -166,23 +167,20 @@
         </ul>
         {#if parts.length > 1}
           <div class="action">
-            <Button variant="primary" icon="download" onclick={downloadAll}>Download all</Button>
+            <Button variant="primary" icon="download" onclick={downloadAll}>{t('downloadAll')}</Button>
           </div>
         {/if}
       {/if}
       {#if splitMessage}
-        <Banner tone={splitMessage.tone} onDismiss={() => (splitMessage = null)} dismissLabel="Close">
-          {splitMessage.text}
+        <Banner tone={splitMessage.tone} onDismiss={() => (splitMessage = null)} dismissLabel={t('close')}>
+          {t(splitMessage.key, splitMessage.params)}
         </Banner>
       {/if}
     </div>
   </Card>
 
   <footer class="help">
-    <p>
-      Files are processed in the browser and are not uploaded. MakeCode project data after the end of a
-      hex file is removed when merging.
-    </p>
+    <p>{t('footer')}</p>
   </footer>
 </main>
 

@@ -17,7 +17,8 @@ code in `../src`.
   (`CalliopeMiniV1_2.hex`, `CalliopeMiniV3.hex`); 0x9900/0x9901 count as
   mini 1/2, 0x9903–0x9906 as mini 3.
 
-Files are processed in the browser only.
+Files are processed in the browser only. German and English, switched in the
+header as in the Calliope WebUSB Flasher (texts in `src/i18n.ts`).
 
 ## Development
 

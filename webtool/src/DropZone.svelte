@@ -5,12 +5,15 @@
   let {
     title,
     fileName = null,
+    labels,
     onfile,
   }: {
     /** What belongs here, e.g. "Calliope mini 1/2". */
     title: string;
     /** Name of the loaded file, if any. */
     fileName?: string | null;
+    /** Texts in the page language. */
+    labels: { dropHint: string; selectFile: string; replaceFile: string };
     onfile: (file: File) => void;
   } = $props();
 
@@ -46,10 +49,10 @@
   {#if fileName}
     <p class="file"><Icon name="check" size="s" /> {fileName}</p>
   {:else}
-    <p class="hint">Drop a .hex file here</p>
+    <p class="hint">{labels.dropHint}</p>
   {/if}
   <Button variant="secondary" size="s" icon="upload" onclick={() => input?.click()}>
-    {fileName ? 'Replace' : 'Select file'}
+    {fileName ? labels.replaceFile : labels.selectFile}
   </Button>
   <input
     bind:this={input}
